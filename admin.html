@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة محاكمة المليون — Eileen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --panel: #131724;
+      --panel-2: #191f30;
+      --line: rgba(255, 255, 255, 0.1);
+      --text: #f3f5fa;
+      --muted: #9aa3b8;
+      --accent: #7c5cff;
+      --accent-2: #22d3ee;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Cairo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 60px;
+      line-height: 1.65;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 20px;
+    }
+    .top h1 { font-size: 1.25rem; font-weight: 800; }
+    .top p { color: var(--muted); font-size: 0.9rem; }
+    .btn {
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.9rem;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.2s ease;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #5b3df5);
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1.05rem; margin-bottom: 12px; }
+    .stat-num { font-size: 1.6rem; font-weight: 800; color: var(--accent-2); }
+    .stat-lbl { color: var(--muted); font-size: 0.85rem; }
+    label { display: block; font-size: 0.88rem; color: var(--muted); margin-bottom: 6px; margin-top: 10px; }
+    input[type="text"], textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.92rem;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    textarea { min-height: 220px; direction: ltr; text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+    input[type="color"] {
+      width: 100%;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+      cursor: pointer;
+      padding: 2px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+    th { color: var(--muted); font-weight: 700; }
+    .msg { margin-top: 10px; font-size: 0.9rem; min-height: 22px; }
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--err); }
+    .foot { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>لوحة إدارة محاكمة المليون</h1>
+        <p>تعديل إعدادات اللعبة ومتابعة تفاعل الزوار واللاعبين عبر Supabase</p>
+      </div>
+      <div class="actions" style="margin-top:0;">
+        <a class="btn" href="index.html">فتح اللعبة ←</a>
+        <button class="btn" id="refreshBtn" type="button">تحديث البيانات</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="card" style="margin-bottom:0;">
+        <div class="stat-num" id="stVisits">0</div>
+        <div class="stat-lbl">إجمالي الزيارات (visit)</div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="stat-num" id="stStarts">0</div>
+        <div class="stat-lbl">بدء اللعب (game_start)</div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="stat-num" id="stCompleted">0</div>
+        <div class="stat-lbl">إتمام اللعبة (game_completed)</div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="stat-num" id="stSessions">0</div>
+        <div class="stat-lbl">جلسات فريدة</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>الألوان والنصوص السريعة</h2>
+      <div class="grid-2">
+        <div>
+          <label for="colAccent">لون التمييز (--accent)</label>
+          <input type="color" id="colAccent" value="#7c5cff" />
+        </div>
+        <div>
+          <label for="colAccent2">لون ثانوي (--accent-2)</label>
+          <input type="color" id="colAccent2" value="#22d3ee" />
+        </div>
+      </div>
+      <label for="txtHero">نص المقدمة في الرئيسية (heroIntro)</label>
+      <input type="text" id="txtHero" placeholder="اتركه فارغًا للإبقاء على النص الافتراضي" />
+      <label for="txtWish">رسالة التهنئة في الاحتفال (wishAr)</label>
+      <input type="text" id="txtWish" placeholder="اتركه فارغًا للإبقاء على النص الافتراضي" />
+
+      <label for="jsonChapters">تخصيص الفصول JSON (اختياري)</label>
+      <textarea id="jsonChapters" placeholder='[]'></textarea>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="saveCfgBtn" type="button">حفظ الإعدادات في Supabase</button>
+        <button class="btn" id="resetCfgBtn" type="button">تفريغ التخصيص</button>
+      </div>
+      <div class="msg" id="cfgMsg"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+        <h2 style="margin-bottom:0;">سجل الأحداث الأخيرة (player_events)</h2>
+        <button class="btn btn-danger" id="clearEventsBtn" type="button">مسح سجل الأحداث</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>اللاعب</th>
+              <th>الحدث</th>
+              <th>الفصل</th>
+              <th>النهاية</th>
+              <th>الجلسة</th>
+              <th>الوقت</th>
+            </tr>
+          </thead>
+          <tbody id="eventsBody">
+            <tr><td colspan="6" style="color:var(--muted);">جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="msg" id="evMsg"></div>
+    </div>
+
+    <div class="foot">Made by Eileen</div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+      const SUPABASE_URL = "https://enrfkwzrpwxlohfxhkuc.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_cpOmq8zCPG7rPie2lTQ04Q_beRPaoK7";
+      const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+      const $ = (id) => document.getElementById(id);
+
+      function setMsg(el, text, ok = true) {
+        el.textContent = text;
+        el.className = "msg " + (ok ? "ok" : "err");
+      }
+
+      async function loadSettings() {
+        if (!sb) { setMsg($("cfgMsg"), "تعذر تهيئة Supabase.", false); return; }
+        const { data, error } = await sb
+          .from("game_settings")
+          .select("config")
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (error) { setMsg($("cfgMsg"), "خطأ في جلب الإعدادات: " + error.message, false); return; }
+        const cfg = (data && data.config) || {};
+        if (cfg.colors) {
+          if (cfg.colors.accent) $("colAccent").value = cfg.colors.accent;
+          if (cfg.colors["accent-2"]) $("colAccent2").value = cfg.colors["accent-2"];
+        }
+        if (cfg.texts) {
+          $("txtHero").value = cfg.texts.heroIntro || "";
+          $("txtWish").value = cfg.texts.wishAr || "";
+        }
+        $("jsonChapters").value = Array.isArray(cfg.chapters) && cfg.chapters.length
+          ? JSON.stringify(cfg.chapters, null, 2)
+          : "";
+      }
+
+      async function saveSettings() {
+        if (!sb) { setMsg($("cfgMsg"), "تعذر تهيئة Supabase.", false); return; }
+        let chaptersArr = [];
+        const rawJson = $("jsonChapters").value.trim();
+        if (rawJson) {
+          try {
+            const parsed = JSON.parse(rawJson);
+            if (!Array.isArray(parsed)) {
+              setMsg($("cfgMsg"), "حقل الفصول يجب أن يكون مصفوفة JSON []", false);
+              return;
+            }
+            chaptersArr = parsed;
+          } catch (e) {
+            setMsg($("cfgMsg"), "صيغة JSON غير صحيحة: " + e.message, false);
+            return;
+          }
+        }
+
+        const config = {
+          colors: {
+            accent: $("colAccent").value,
+            "accent-2": $("colAccent2").value
+          },
+          texts: {
+            heroIntro: $("txtHero").value.trim(),
+            wishAr: $("txtWish").value.trim()
+          },
+          chapters: chaptersArr
+        };
+
+        const { error } = await sb
+          .from("game_settings")
+          .insert([{ config, updated_at: new Date().toISOString() }]);
+
+        if (error) {
+          setMsg($("cfgMsg"), "فشل الحفظ: " + error.message, false);
+          return;
+        }
+        sessionStorage.removeItem("eileen_game_cfg");
+        setMsg($("cfgMsg"), "تم حفظ الإعدادات بنجاح وستنعكس على اللعبة.");
+      }
+
+      async function loadEvents() {
+        if (!sb) return;
+        const { data, error } = await sb
+          .from("player_events")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(100);
+
+        if (error) {
+          setMsg($("evMsg"), "تعذر جلب الأحداث: " + error.message, false);
+          return;
+        }
+
+        const rows = data || [];
+        const visits = rows.filter(r => r.event_type === "visit").length;
+        const starts = rows.filter(r => r.event_type === "game_start").length;
+        const completed = rows.filter(r => r.event_type === "game_completed").length;
+        const sessions = new Set(rows.map(r => r.session_id).filter(Boolean)).size;
+
+        $("stVisits").textContent = visits;
+        $("stStarts").textContent = starts;
+        $("stCompleted").textContent = completed;
+        $("stSessions").textContent = sessions;
+
+        const tbody = $("eventsBody");
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">لا توجد أحداث مسجلة حتى الآن.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.slice(0, 35).map(r => {
+          const timeStr = r.created_at ? new Date(r.created_at).toLocaleString("ar-SA") : "-";
+          const sessShort = r.session_id ? String(r.session_id).slice(0, 8) : "-";
+          return `<tr>
+            <td>${r.player_name || "زائر"}</td>
+            <td>${r.event_type || "-"}</td>
+            <td>${r.chapter ?? "-"}</td>
+            <td>${r.ending || "-"}</td>
+            <td style="direction:ltr;text-align:right;color:var(--muted);">${sessShort}</td>
+            <td style="color:var(--muted);">${timeStr}</td>
+          </tr>`;
+        }).join("");
+      }
+
+      async function clearEvents() {
+        if (!sb) return;
+        const { error } = await sb.from("player_events").delete().neq("id", 0);
+        if (error) {
+          setMsg($("evMsg"), "تعذر مسح السجل: " + error.message, false);
+          return;
+        }
+        setMsg($("evMsg"), "تم مسح سجل الأحداث.");
+        loadEvents();
+      }
+
+      $("saveCfgBtn").addEventListener("click", saveSettings);
+      $("resetCfgBtn").addEventListener("click", () => {
+        $("txtHero").value = "";
+        $("txtWish").value = "";
+        $("jsonChapters").value = "";
+        saveSettings();
+      });
+      $("clearEventsBtn").addEventListener("click", clearEvents);
+      $("refreshBtn").addEventListener("click", () => { loadSettings(); loadEvents(); });
+
+      loadSettings();
+      loadEvents();
+    })();
+  </script>
+</body>
+</html>
